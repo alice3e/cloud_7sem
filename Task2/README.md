@@ -31,3 +31,13 @@ curl -fsS http://127.0.0.1:8080/notes
 ```
 
 `docker compose down` останавливает систему и сохраняет данные в томе `pgdata`.
+
+## Результаты проверки
+
+Заметка `First note`, созданная через API, появилась в таблице `notes` с идентификатором `1`.
+
+![Создание заметки через API и чтение из PostgreSQL](screenshots/01-notes-api.png)
+
+После перезапуска обоих контейнеров API и PostgreSQL вернули ту же запись.
+
+![Проверка заметки после docker-compose restart](screenshots/02-persistence.png)
