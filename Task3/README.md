@@ -1,19 +1,21 @@
 # Задание 3. Kubernetes
 
-Внешний Service принимает запросы на порту 8081. Nginx пересылает их во внутренний Service `backend`. Backend работает в двух репликах и возвращает имя пода, который обработал запрос.
+Кластер поднял локально через Minikube.
+
+На фронтенде у меня nginx. Снаружи запросы приходят на порт 8081 сервиса `frontend` (LoadBalancer). Дальше nginx проксирует их на `backend:8080`. У бекенда сервис типа ClusterIP, он доступен только внутри кластера.
+
+Сам бекенд - небольшой http сервер на Python. Запустил его в двух репликах. В ответ на запрос сервер возвращает имя своего пода, так что сразу видно, какая реплика ответила.
 
 ## Запуск
 
-Нужны работающий Docker, Minikube и `kubectl`. Если Minikube ещё не установлен, на macOS можно выполнить `brew install minikube`. Дальше команды из корня репозитория.
+Из корня репозитория поднимаем кластер и применяем манифесты.
 
 ```sh
 minikube start -p task3 --driver=docker --cpus=2 --memory=1800m
 kubectl --context task3 apply -k Task3
-kubectl --context task3 rollout status deployment/backend --timeout=120s
-kubectl --context task3 rollout status deployment/frontend --timeout=120s
 ```
 
-Для внешнего IP откройте второй терминал и оставьте туннель запущенным. [Документация Minikube](https://minikube.sigs.k8s.io/docs/handbook/accessing/#using-minikube-tunnel)
+В отдельном терминале запускаем туннель, чтобы достучаться до фронтенда с ноутбука.
 
 ```sh
 minikube tunnel -p task3
@@ -21,29 +23,29 @@ minikube tunnel -p task3
 
 ## Проверка
 
+В первом терминале смотрим, что поднялось в кластере `task3`.
+
 ```sh
-kubectl --context task3 get deployments,services
-kubectl --context task3 get pods -l app=backend
-kubectl --context task3 wait --for='jsonpath={.status.loadBalancer.ingress}' service/frontend --timeout=60s
-frontend_ip=$(kubectl --context task3 get service frontend -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-curl -fsS "http://${frontend_ip}:8081/"
+kubectl get deployments
+kubectl get services
+kubectl get pods
 ```
 
-У backend должно быть две готовые реплики. В ответе `curl` будет имя одного из этих подов.
+![Сервисы и поды в Minikube](screenshots/01-kubernetes.png)
 
-## Результаты проверки
+У меня в колонке `EXTERNAL-IP` у сервиса `frontend` появился адрес `127.0.0.1`. Отправляем на него несколько запросов.
 
-В Minikube запущены две реплики backend и одна реплика frontend. Через туннель frontend доступен с хоста по адресу `127.0.0.1:8081`.
+```sh
+curl 127.0.0.1:8081
+```
 
-![Состояние развёртываний, сервисов и подов в Minikube](screenshots/01-kubernetes.png)
+В ответах видны имена обоих подов бекенда.
 
-Из пяти запросов к frontend три обработал под с суффиксом `dfdxs`, ещё два — под с суффиксом `mj2vq`.
+![Ответы двух реплик бекенда](screenshots/02-requests.png)
 
-![Ответы обеих реплик backend на запросы через frontend](screenshots/02-requests.png)
+## Удаление кластера
 
-## Остановка
-
-После проверки остановите туннель через Ctrl+C и удалите учебный кластер.
+Останавливаем туннель через Ctrl+C и удаляем кластер.
 
 ```sh
 minikube delete -p task3

@@ -1,43 +1,49 @@
-# Задание 2. Основы контейнеризации
+# Задание 2. Docker
 
-Flask принимает запросы на порту 8080 и хранит заметки в PostgreSQL.
-API обращается к базе по имени `db` внутри сети Compose.
+Сделал небольшое приложение для заметок. В одном контейнере крутится API на Flask, в другом - постгрес.
+
+API ходит в базу по имени сервиса `db` внутри сети Docker. Данные постгреса вынес в отдельный том `pgdata`, чтобы они сохранялись при пересоздании контейнера.
 
 ## Запуск
 
 ```sh
 cd Task2
-docker compose up --build --wait
+docker-compose up --build --wait
 ```
-
-Для отдельной утилиты Compose используйте `docker-compose` вместо `docker compose`.
 
 ## Проверка
 
-Создайте заметку и прочитайте список из базы через API.
+Добавляем заметку и запрашиваем список через API.
 
 ```sh
-curl -fsS http://127.0.0.1:8080/notes \
-  -H 'Content-Type: application/json' \
-  -d '{"text":"Первая заметка"}'
-curl -fsS http://127.0.0.1:8080/notes
+curl --json '{"text":"First note"}' localhost:8080/notes
+curl localhost:8080/notes
 ```
 
-Пересоздайте оба контейнера. В ответе должна остаться заметка с тем же `id`.
+Заодно смотрим, что записалось в таблицу `notes`.
 
 ```sh
-docker compose up --force-recreate --wait
-curl -fsS http://127.0.0.1:8080/notes
+docker-compose exec db psql -U notes -c 'TABLE notes'
 ```
 
-`docker compose down` останавливает систему и сохраняет данные в томе `pgdata`.
+![Заметка в ответе API и в базе](screenshots/01-notes-api.png)
 
-## Результаты проверки
+Перезапускаем оба контейнера.
 
-Заметка `First note`, созданная через API, появилась в таблице `notes` с идентификатором `1`.
+```sh
+docker-compose restart
+```
 
-![Создание заметки через API и чтение из PostgreSQL](screenshots/01-notes-api.png)
+Через пару секунд снова запрашиваем список. Заметка осталась, `id` тот же.
 
-После перезапуска обоих контейнеров API и PostgreSQL вернули ту же запись.
+```sh
+curl localhost:8080/notes
+```
 
-![Проверка заметки после docker-compose restart](screenshots/02-persistence.png)
+![Та же заметка после перезапуска](screenshots/02-persistence.png)
+
+## Остановка
+
+```sh
+docker-compose down
+```
